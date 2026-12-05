@@ -1,3 +1,13 @@
+# Ithaca 3.1.0
+
+- Riepilogo del viaggio con trasporti, soggiorni, voci in evidenza e appunti recenti.
+- Quaderno a categorie riutilizzabili, con note per viaggio, ricerca e inserimento inline.
+- Itinerario con partenza, arrivo, check-in e check-out ricavati dalle voci originali.
+- Spese filtrabili per categoria, con subtotali e importi registrati una volta per voce.
+- Backup v4 compatibile in importazione con v1, v2 e v3.
+
+Il [report della 3.1](ITHACA_3_1_REPORT.md) descrive il modello e le prove di collaudo.
+
 # Ithaca MVP 1.0.0
 
 Prima release privata installabile come PWA.

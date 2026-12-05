@@ -1,5 +1,6 @@
 {
   "name": "ithaca",
+  "version": "3.1.0",
   "private": true,
   "type": "module",
   "scripts": { "test": "node --test --test-isolation=none tests/*.test.mjs" },
