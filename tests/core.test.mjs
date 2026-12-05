@@ -1,10 +1,11 @@
+// Frozen v2 behavior plus current service worker / modal regression checks.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import vm from "node:vm";
-import * as storage from "../js/storage.js";
-import { selectTimeline, selectLedger, summarizeBudget, selectDashboard, selectRecords, searchRecords } from "../js/selectors.js";
-import { determineTripStatus, sortTimelineItems } from "../js/utils.js";
+import * as storage from "./legacy/storage.js";
+import { selectTimeline, selectLedger, summarizeBudget, selectDashboard, selectRecords, searchRecords } from "./legacy/selectors.js";
+import { determineTripStatus, sortTimelineItems } from "./legacy/utils.js";
 
 class MemoryStorage {
   values = new Map(); failKey = null;
@@ -190,4 +191,19 @@ test("offline fetch serves cached modules and navigation fallback under a subdir
   assert.equal((await request(`${scope}?reopen=1`, "navigate")).body, "shell");
   assert.equal(await request("https://elsewhere.test/asset", "cors"), undefined);
   assert.equal(networkRequests, 0);
+});
+
+test("precache resolves every request under the registration scope and bypasses stale HTTP assets", async () => {
+  const scope = "https://example.test/Ithaca/";
+  const script = readFileSync(new URL("../service-worker.js", import.meta.url), "utf8");
+  const events = {};
+  let requests;
+  vm.runInNewContext(script, {
+    URL, Request,
+    self: { registration: { scope }, addEventListener: (name, handler) => events[name] = handler },
+    caches: { open: async () => ({ addAll: async value => { requests = value; } }) }
+  });
+  await new Promise((resolve, reject) => events.install({ waitUntil: promise => promise.then(resolve, reject) }));
+  assert.ok(requests.some(request => request.url === scope + "js/app.js"));
+  assert.ok(requests.every(request => request.url.startsWith(scope) && request.cache === "reload"));
 });

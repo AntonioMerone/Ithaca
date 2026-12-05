@@ -25,3 +25,4 @@ export function renderRecordRow(record, currency = "EUR", { deletable = false, d
     <div class="record-row__actions">${quickPayment && record.dueAmount > 0 ? `<button class="record-pay" type="button" data-action="mark-record-paid" data-source="${record.source}" data-record-id="${escapeHtml(record.sourceId)}" aria-label="Segna pagato: ${escapeHtml(record.title)}">Segna pagato</button>` : ""}${showPin ? renderPin(record) : ""}${deletable ? `<details class="record-menu"><summary aria-label="Altre azioni: ${escapeHtml(record.title)}">⋯</summary><button class="button button--small button--danger-ghost" type="button" ${recordAction(record, "delete")} aria-label="Elimina ${escapeHtml(record.title)}">Elimina</button></details>` : ""}</div>
   </article>`;
 }
+

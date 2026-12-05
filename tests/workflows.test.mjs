@@ -1,10 +1,11 @@
+// Frozen v2 behavior plus current service worker / modal regression checks.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { entryDefaults, nextEntryDefaults, quickAddOptions } from "../js/entryContext.js";
+import { entryDefaults, nextEntryDefaults, quickAddOptions } from "./legacy/entryContext.js";
 import { createModalHistory } from "../js/components/modalHistory.js";
-import { asRecord, selectLedger, summarizeBudget } from "../js/selectors.js";
-import { renderRecordRow, recordAction } from "../js/components/recordRow.js";
-import * as storage from "../js/storage.js";
+import { asRecord, selectLedger, summarizeBudget } from "./legacy/selectors.js";
+import { renderRecordRow, recordAction } from "./legacy/components/recordRow.js";
+import * as storage from "./legacy/storage.js";
 
 const trip = { id: "trip", startDate: "2026-10-12", endDate: "2026-10-24", destinations: [{ id: "tokyo", name: "Tokyo", arrivalDate: "2026-10-12", departureDate: "2026-10-17" }, { id: "kyoto", name: "Kyoto", arrivalDate: "2026-10-17", departureDate: "2026-10-24" }] };
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "ithaca-shell-v22-3";
+const CACHE_NAME = "ithaca-shell-v31-3";
 
 const APP_SHELL = [
   "./",
@@ -13,39 +13,27 @@ const APP_SHELL = [
   "./assets/icons/maskable-512.png",
   "./assets/brand/ithaca-logo.png",
   "./css/reset.css",
-  "./css/variables.css",
-  "./css/base.css",
-  "./css/components.css",
-  "./css/layout.css",
-  "./css/workspace.css",
-  "./js/selectors.js",
-  "./js/entryContext.js",
-  "./js/components/modalHistory.js",
-  "./js/views/dossierForms.js",
-  "./js/views/archiveView.js",
-  "./js/components/recordRow.js",
-  "./js/components/progressiveForm.js",
-  "./js/components/tripActions.js",
+  "./css/notebook.css",
   "./js/app.js",
-  "./js/router.js",
-  "./js/storage.js",
-  "./js/utils.js",
-  "./js/views/homeView.js",
-  "./js/views/tripDashboardView.js",
-  "./js/views/timelineView.js",
-  "./js/views/budgetView.js",
-  "./js/views/checklistView.js",
-  "./js/views/notesView.js",
+  "./js/calendar.js",
   "./js/components/modal.js",
+  "./js/components/modalHistory.js",
+  "./js/components/notebookEditor.js",
+  "./js/components/addMenu.js",
   "./js/components/toast.js",
-  "./js/components/bottomNav.js",
-  "./js/components/appBar.js",
-  "./js/components/fab.js"
+  "./js/migration.js",
+  "./js/tripDetails.js",
+  "./js/notebookModel.js",
+  "./js/notebookStore.js",
+  "./js/views/notebookViews.js",
+  "./js/views/tripOverview.js"
 ];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
+    caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL.map(url =>
+      new Request(new URL(url, self.registration.scope), { cache: "reload" })
+    )))
   );
 });
 

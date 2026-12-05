@@ -1,4 +1,3 @@
-import { enhanceProgressiveForm } from "./progressiveForm.js";
 import { createModalHistory } from "./modalHistory.js";
 
 let returnFocus = null;
@@ -7,12 +6,8 @@ let modalHistory = null;
 const UNSAVED_CONFIRM_TITLE = "Hai modifiche non salvate.";
 const UNSAVED_CONFIRM_BODY = "Se esci ora, perderai i dati inseriti.";
 
-let modalState = {
-  confirmOnDirty: false,
-  dirty: false,
-  initialSnapshot: "",
-  allowClose: false
-};
+let initialSnapshot = null;
+let editingFocus = null;
 
 function getProtectedForm() {
   return document.querySelector("#modal-root .modal form");
@@ -34,7 +29,7 @@ function getFormSnapshot(form) {
 }
 
 function isFormDirty() {
-  if (!modalState.confirmOnDirty) {
+  if (initialSnapshot === null) {
     return false;
   }
 
@@ -44,11 +39,14 @@ function isFormDirty() {
     return false;
   }
 
-  return modalState.dirty || getFormSnapshot(form) !== modalState.initialSnapshot;
+  return getFormSnapshot(form) !== initialSnapshot;
 }
 
-function hideUnsavedConfirmation() {
-  document.querySelector("#modal-root .unsaved-confirm")?.remove();
+function resumeEditing() {
+  const modal = document.querySelector("#modal-root .modal");
+  modal.querySelector(".unsaved-confirm")?.remove();
+  for (const section of modal.children) section.inert = false;
+  (editingFocus?.isConnected ? editingFocus : modal.querySelector(".modal__close")).focus();
 }
 
 function showUnsavedConfirmation() {
@@ -58,6 +56,8 @@ function showUnsavedConfirmation() {
     return;
   }
 
+  editingFocus = document.activeElement;
+  for (const section of modal.children) section.inert = true;
   modal.insertAdjacentHTML("beforeend", `
     <div class="unsaved-confirm" role="alertdialog" aria-modal="true" aria-labelledby="unsaved-confirm-title" aria-describedby="unsaved-confirm-body">
       <div class="unsaved-confirm__panel">
@@ -86,9 +86,10 @@ function requestModalClose() {
 }
 
 function handleModalKeydown(event) {
+  if (event.isComposing || event.keyCode === 229) return;
   if (event.key === "Escape") {
     event.preventDefault();
-    if (document.querySelector(".unsaved-confirm")) { hideUnsavedConfirmation(); getProtectedForm()?.querySelector("input:not([type='hidden'])")?.focus(); return; }
+    if (document.querySelector(".unsaved-confirm")) { resumeEditing(); return; }
     requestModalClose();
   }
   if (event.key === "Tab") {
@@ -97,12 +98,6 @@ function handleModalKeydown(event) {
     const first = focusable[0], last = focusable.at(-1);
     if (event.shiftKey && (document.activeElement === first || !scope.contains(document.activeElement))) { event.preventDefault(); last?.focus(); }
     else if (!event.shiftKey && (document.activeElement === last || !scope.contains(document.activeElement))) { event.preventDefault(); first?.focus(); }
-  }
-}
-
-function handleModalInput() {
-  if (modalState.confirmOnDirty) {
-    modalState.dirty = true;
   }
 }
 
@@ -121,8 +116,7 @@ function handleModalClick(event) {
   if (modalAction?.dataset.modalAction === "continue-editing") {
     event.preventDefault();
     event.stopPropagation();
-    hideUnsavedConfirmation();
-    getProtectedForm()?.querySelector("input:not([type='hidden']), select, textarea, button")?.focus();
+    resumeEditing();
     return;
   }
 
@@ -133,57 +127,20 @@ function handleModalClick(event) {
     return;
   }
 
-  if (
-    modalState.confirmOnDirty &&
-    event.target.closest("form") &&
-    event.target.closest("[data-action]") &&
-    event.target.closest("[data-action]")?.dataset.action !== "close-modal"
-  ) {
-    modalState.dirty = true;
-  }
 }
 
-function handleModalSubmit() {
-  modalState.allowClose = true;
-}
-
-function resetModalState() {
-  modalState = {
-    confirmOnDirty: false,
-    dirty: false,
-    initialSnapshot: "",
-    allowClose: false
-  };
-}
-
-export function markModalDirty() {
-  if (modalState.confirmOnDirty) {
-    modalState.dirty = true;
-  }
-}
-
-export function markModalSaved() {
-  modalState.dirty = false;
-  modalState.initialSnapshot = getFormSnapshot(getProtectedForm());
-}
-
-export function openModal({ title = "Dettaglio", content = "", confirmOnDirty = false } = {}) {
+export function openModal({ title = "Dettaglio", content = "", confirmOnDirty = false, focus = "" } = {}) {
   modalHistory ||= createModalHistory(window, requestModalClose);
   modalHistory.open();
   const root = document.querySelector("#modal-root");
   if (!root.children.length) returnFocus = document.activeElement;
-  const wasDirty = modalState.dirty || isFormDirty();
-
   document.removeEventListener("keydown", handleModalKeydown);
-  root.removeEventListener("input", handleModalInput);
-  root.removeEventListener("change", handleModalInput);
   root.removeEventListener("click", handleModalClick, true);
-  root.removeEventListener("submit", handleModalSubmit, true);
   root.innerHTML = `
     <div class="modal-backdrop" role="presentation">
       <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <header class="modal__header">
-          <h2 class="modal__title" id="modal-title">${title}</h2>
+          <h2 class="modal__title" id="modal-title"></h2>
           <button class="modal__close" type="button" aria-label="Chiudi">x</button>
         </header>
         <div class="modal__body">${content}</div>
@@ -191,42 +148,31 @@ export function openModal({ title = "Dettaglio", content = "", confirmOnDirty = 
     </div>
   `;
 
-  modalState = {
-    confirmOnDirty,
-    dirty: confirmOnDirty && wasDirty,
-    initialSnapshot: "",
-    allowClose: false
-  };
-  enhanceProgressiveForm(root);
-  modalState.initialSnapshot = getFormSnapshot(getProtectedForm());
+  root.querySelector("#modal-title").textContent = title;
+  initialSnapshot = confirmOnDirty ? getFormSnapshot(getProtectedForm()) : null;
 
   document.body.classList.add("modal-open");
   document.querySelector(".app-shell").inert = true;
-  (root.querySelector(".form-errors") || root.querySelector(".modal__close")).focus();
-  root.addEventListener("input", handleModalInput);
-  root.addEventListener("change", handleModalInput);
+  (focus && root.querySelector(focus) || root.querySelector(".modal__close")).focus();
   root.addEventListener("click", handleModalClick, true);
-  root.addEventListener("submit", handleModalSubmit, true);
   document.addEventListener("keydown", handleModalKeydown);
 }
 
 export function closeModal({ force = false, navigateTo = "" } = {}) {
-  if (!force && !modalState.allowClose && isFormDirty()) {
+  if (!force && isFormDirty()) {
     showUnsavedConfirmation();
     return;
   }
 
   const root = document.querySelector("#modal-root");
-  root.removeEventListener("input", handleModalInput);
-  root.removeEventListener("change", handleModalInput);
   root.removeEventListener("click", handleModalClick, true);
-  root.removeEventListener("submit", handleModalSubmit, true);
   root.innerHTML = "";
   document.body.classList.remove("modal-open");
   document.querySelector(".app-shell").inert = false;
   if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
   document.removeEventListener("keydown", handleModalKeydown);
-  resetModalState();
+  initialSnapshot = null;
+  editingFocus = null;
   modalHistory?.close(navigateTo ? () => { window.location.hash = navigateTo; } : undefined);
 }
 

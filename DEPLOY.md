@@ -6,7 +6,7 @@ Guida rapida per pubblicare Ithaca come release privata su GitHub Pages.
 
 1. Verifica che `index.html`, `manifest.json` e `service-worker.js` usino path relativi.
 2. Verifica che `manifest.json` contenga `start_url: "./index.html#/home"` e `scope: "./"`.
-3. Verifica che la cache del service worker sia `ithaca-shell-v22-3`.
+3. Verifica che la cache del service worker sia `ithaca-shell-v31-3`.
 4. Esporta un backup JSON se nel browser locale ci sono dati importanti.
 
 ## Pubblicazione
@@ -34,7 +34,9 @@ https://USERNAME.github.io/Ithaca/#/trip/TRIP_ID
 
 ## Dati locali
 
-Ithaca salva i dati in `localStorage` con chiave `ithaca:data`. I dati restano legati al browser, al dispositivo e al dominio GitHub Pages usato.
+Ithaca 3.1 salva i dati in `localStorage` con chiave `ithaca:data:v4`. Al primo avvio, migra l’archivio preesistente conservando la chiave originale. I dati restano legati al browser, al dispositivo e al dominio GitHub Pages usato.
+
+Il selettore dei viaggi contiene i comandi di backup. L’esportazione usa lo schema 4. L’importazione riconosce le versioni da 1 a 4 e conserva una copia dell’archivio corrente prima del ripristino.
 
 Non c'e sincronizzazione automatica tra dispositivi. Per spostare i dati, usa Esporta backup JSON e poi Importa backup JSON sull'altro browser.
 
@@ -62,7 +64,7 @@ Su iOS alcune funzioni PWA possono comportarsi diversamente rispetto ad Android.
 - Chrome DevTools -> Lighthouse: controlla PWA/installability.
 - Chrome DevTools -> Application -> Manifest: verifica nome, icone, `start_url` e `scope`.
 - Chrome DevTools -> Application -> Service Workers: verifica registrazione e stato.
-- Chrome DevTools -> Application -> Cache Storage: verifica la cache `ithaca-shell-v22-3`.
+- In Chrome DevTools, apri Application → Cache Storage e verifica la cache `ithaca-shell-v31-3`.
 - Test offline: carica l'app una volta, poi prova a riaprirla senza rete.
 - Test dati: crea un viaggio, aggiorna una sezione, ricarica la pagina e verifica che i dati restino presenti.
-- Test backup: esporta, resetta, importa e controlla che i dati tornino corretti.
+- Con un archivio di prova, esporta e reimporta il backup. Verifica categorie, appunti, itinerario e spese.
