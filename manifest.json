@@ -2,12 +2,12 @@
   "id": "./",
   "name": "Ithaca",
   "short_name": "Ithaca",
-  "description": "Il tuo quaderno di viaggio",
+  "description": "Il tuo diario di viaggio",
   "start_url": "./index.html#/home",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f5f4ed",
-  "theme_color": "#f5f4ed",
+  "background_color": "#f8f7f2",
+  "theme_color": "#f8f7f2",
   "icons": [
     {
       "src": "assets/icons/icon-192.png",

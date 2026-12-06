@@ -5,7 +5,7 @@ export const BOARDS = {
   room: "Solo pernottamento", breakfast: "Colazione inclusa", half: "Mezza pensione",
   full: "Pensione completa", all: "All inclusive", other: "Altro"
 };
-export const DIRECTIONS = { outbound: "Andata", return: "Ritorno", connection: "Scalo" };
+export const DIRECTIONS = { outbound: "Andata", intermediate: "Volo intermedio", return: "Ritorno", connection: "Scalo" };
 
 export function primaryLeg(item) {
   return { ...item.transport, date: item.date, time: item.time, endDate: item.endDate, endTime: item.endTime };
@@ -36,12 +36,16 @@ export function overviewStatus(trip, today = todayKey()) {
   const start = validDate(trip.startDate) ? trip.startDate : "";
   const end = validDate(trip.endDate) ? trip.endDate : "";
   const length = start && end >= start ? dayOffset(start, end) + 1 : null;
-  if (end && today > end) return { length, label: "Viaggio terminato" };
-  if (!start) return { length, label: "" };
+  if (end && today > end) return { length, label: "Viaggio concluso" };
+  if (!start) return { length, label: end ? "Partenza da definire" : "Date da definire" };
   const offset = dayOffset(start, today);
-  if (offset < 0) return { length, label: offset === -1 ? "Partenza domani" : "Partenza tra " + -offset + " giorni" };
-  return { length, label: !offset ? "Partenza oggi" : "Giorno " + (offset + 1) };
+  if (offset < 0) return { length, label: offset === -1 ? "Partenza domani" : "Tra " + -offset + " giorni" };
+  if (offset === 0) return { length, label: "Si parte oggi" };
+  if (length && today === end) return { length, label: "Ultimo giorno di viaggio" };
+  return { length, label: "Giorno " + (offset + 1) + (length ? " di " + length : "") };
 }
+
+export const durationLabel = length => length ? length + (length === 1 ? " giorno" : " giorni") + " di viaggio" : "";
 
 export function recentNotes(notes) {
   return [...notes].reverse().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));

@@ -6,7 +6,7 @@ Guida rapida per pubblicare Ithaca come release privata su GitHub Pages.
 
 1. Verifica che `index.html`, `manifest.json` e `service-worker.js` usino path relativi.
 2. Verifica che `manifest.json` contenga `start_url: "./index.html#/home"` e `scope: "./"`.
-3. Verifica che la cache del service worker sia `ithaca-shell-v31-3`.
+3. Verifica che la cache del service worker sia `ithaca-shell-fase01-2`.
 4. Esporta un backup JSON se nel browser locale ci sono dati importanti.
 
 ## Pubblicazione
@@ -15,7 +15,7 @@ Guida rapida per pubblicare Ithaca come release privata su GitHub Pages.
 2. Carica i file dell'app nella root del repository.
 3. Apri `GitHub -> Settings -> Pages`.
 4. In `Build and deployment`, scegli `Deploy from a branch`.
-5. Seleziona il branch `main`.
+5. Seleziona il branch `Main`.
 6. Seleziona la cartella `/root`.
 7. Salva e attendi la pubblicazione.
 
@@ -34,9 +34,9 @@ https://USERNAME.github.io/Ithaca/#/trip/TRIP_ID
 
 ## Dati locali
 
-Ithaca 3.1 salva i dati in `localStorage` con chiave `ithaca:data:v4`. Al primo avvio, migra l’archivio preesistente conservando la chiave originale. I dati restano legati al browser, al dispositivo e al dominio GitHub Pages usato.
+Ithaca 3.2 usa lo schema 4 con chiave `ithaca:data:v4`. Gli archivi già in schema 4 vengono aperti direttamente. Le versioni precedenti vengono migrate conservando la chiave originale. I dati restano legati al browser, al dispositivo e al dominio GitHub Pages usato.
 
-Il selettore dei viaggi contiene i comandi di backup. L’esportazione usa lo schema 4. L’importazione riconosce le versioni da 1 a 4 e conserva una copia dell’archivio corrente prima del ripristino.
+Da I miei viaggi, apri Impostazioni → Backup JSON. L’esportazione usa lo schema 4. L’importazione riconosce le versioni da 1 a 4 e conserva una copia dell’archivio corrente prima del ripristino.
 
 Non c'e sincronizzazione automatica tra dispositivi. Per spostare i dati, usa Esporta backup JSON e poi Importa backup JSON sull'altro browser.
 
@@ -64,7 +64,7 @@ Su iOS alcune funzioni PWA possono comportarsi diversamente rispetto ad Android.
 - Chrome DevTools -> Lighthouse: controlla PWA/installability.
 - Chrome DevTools -> Application -> Manifest: verifica nome, icone, `start_url` e `scope`.
 - Chrome DevTools -> Application -> Service Workers: verifica registrazione e stato.
-- In Chrome DevTools, apri Application → Cache Storage e verifica la cache `ithaca-shell-v31-3`.
+- In Chrome DevTools, apri Application → Cache Storage e verifica la cache `ithaca-shell-fase01-2`.
 - Test offline: carica l'app una volta, poi prova a riaprirla senza rete.
 - Test dati: crea un viaggio, aggiorna una sezione, ricarica la pagina e verifica che i dati restino presenti.
 - Con un archivio di prova, esporta e reimporta il backup. Verifica categorie, appunti, itinerario e spese.

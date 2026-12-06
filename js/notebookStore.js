@@ -2,6 +2,7 @@ import { id, validateTrip, validateItem, dayDate, MAX_DAYS } from "./notebookMod
 import { validDate } from "./calendar.js";
 import { LEGACY_COLLECTIONS, migrateLegacy, migrateV3 } from "./migration.js";
 import { categoryKey } from "./tripDetails.js";
+import { coverColors, defaultCoverColor, validCoverPhoto } from "./tripCover.js";
 
 export const STORAGE_KEY = "ithaca:data:v4";
 export const BACKUP_KEY = "ithaca:data:before-import:v4";
@@ -169,6 +170,7 @@ export function saveTrip(fields, tripId) {
   return change(data => {
     const previous = tripId ? find(data, "trips", tripId) : null;
     const trip = { ...(previous || { id: id(), createdAt: stamp() }), ...fields, updatedAt: stamp() };
+    if (!previous) trip.cover ??= { color: defaultCoverColor(trip.id) };
     validateTrip(trip);
     if (previous && trip.startDate !== previous.startDate) {
       for (const day of data.days.filter(day => day.tripId === trip.id)) validateDayRanges(data, trip, day);
@@ -178,6 +180,18 @@ export function saveTrip(fields, tripId) {
     }
     if (previous) Object.assign(previous, trip);
     else data.trips.push(trip);
+    return trip;
+  });
+}
+
+export function saveTripCover(tripId, { color, photo }) {
+  if (!Object.hasOwn(coverColors, color) || (photo && !validCoverPhoto(photo))) {
+    throw new Error("Il colore o la foto selezionata non sono validi.");
+  }
+  return change(data => {
+    const trip = find(data, "trips", tripId);
+    trip.cover = { color, ...(photo ? { photo } : {}) };
+    trip.updatedAt = stamp();
     return trip;
   });
 }

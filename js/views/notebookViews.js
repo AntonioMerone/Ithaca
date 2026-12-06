@@ -1,4 +1,4 @@
-import { escape as e, completion, notebookMatches, totals, formatMoney, itinerary, expenseItems, tripPeriod, periods, searchText } from "../notebookModel.js";
+import { escape as e, completion, notebookMatches, totals, formatMoney, itinerary, expenseItems, hasBalance, searchText } from "../notebookModel.js";
 import { dateLabel, dateRange, todayKey } from "../calendar.js";
 import { noteMarkup } from "../components/notebookEditor.js";
 import { paymentLabel } from "./tripOverview.js";
@@ -9,7 +9,6 @@ const record = id => `data-id="${e(id)}"`;
 function sum(items, trip) {
   return totals(items, trip).map(total => formatMoney(total.total, total.currency)).join(" · ");
 }
-
 function groupSummary(items, trip) {
   const progress = completion(items);
   return [progress.total ? `${progress.done}/${progress.total} completati` : "", sum(items, trip)].filter(Boolean).join(" · ");
@@ -35,9 +34,9 @@ function row(item, trip, extra = "", showDate = true) {
 function inline(groupId, task, draft) {
   const name = groupId ? "inline-" + groupId : "inline-general";
   return `<form class="inline-entry" data-form="inline" data-group="${e(groupId)}">
-    <input name="title" id="${e(name)}" value="${e(draft)}" required aria-label="Aggiungi una voce" placeholder="+ Aggiungi una voce…" autocomplete="off">
-    <select name="kind" aria-label="Tipo di voce"><option value="task"${task ? " selected" : ""}>Da fare</option><option value="note"${task ? "" : " selected"}>Nota</option></select>
-    <button class="icon" type="submit" aria-label="Aggiungi voce">↵</button>
+    <input name="title" id="${e(name)}" value="${e(draft)}" required aria-label="Aggiungi un’informazione" placeholder="+ Aggiungi…" autocomplete="off">
+    <select name="kind" aria-label="Tipo di informazione"><option value="task"${task ? " selected" : ""}>Da fare</option><option value="note"${task ? "" : " selected"}>Nota</option></select>
+    <button class="icon" type="submit" aria-label="Salva informazione">↵</button>
   </form>`;
 }
 
@@ -97,7 +96,7 @@ export function notebookResults(trip, data, state) {
     return groupSection(group, all, visible, trip, state, groups);
   }).join("");
   return (extras.length ? `<ul class="category-index paper">${extras.join("")}</ul>` : "") + sections ||
-    `<div class="blank"><h2>${state.query ? "Nessun risultato" : "Nessuna voce in questo filtro"}</h2><p>${state.query ? "Prova un’altra parola." : "Torna a Tutti per vedere il quaderno."}</p></div>`;
+    `<div class="blank"><h2>${state.query ? "Nessun risultato" : "Nessuna informazione in questo filtro"}</h2><p>${state.query ? "Prova un’altra parola." : "Torna a Tutti per vedere le note."}</p></div>`;
 }
 
 function notebookTotals(trip, items) {
@@ -111,9 +110,9 @@ export function renderNotebook(trip, data, state) {
   const inside = state.group !== undefined;
   const group = data.groups.find(value => value.id === state.group);
   return `<section aria-labelledby="page-title">
-    <header class="page-heading"><div>${inside ? `<a class="quiet category-back" href="${state.base}/notebook">← Quaderno</a>` : `<p class="eyebrow">${e(trip.name)}</p>`}<h1 id="page-title">${e(inside ? group?.name || "Generale" : "Quaderno")}</h1></div></header>
+    <header class="page-heading"><div>${inside ? `<a class="quiet category-back" href="${state.base}/notebook">← Tutte le note</a>` : `<p class="eyebrow">${e(trip.name)}</p>`}<h1 id="page-title">${e(inside ? group?.name || "Generale" : "Note")}</h1></div></header>
     <div class="summary-line" id="notebook-totals" ${indicators && !inside ? "" : "hidden"}>${indicators}</div>
-    <div class="notebook-toolbar"><div class="segmented" role="group" aria-label="Filtra voci" id="notebook-filters" ${state.query.trim() ? "hidden" : ""}>${[["all", "Tutti"], ["todo", "Da fare"], ["done", "Fatti"]].map(([value, label]) => `<button type="button" data-action="filter" data-id="${value}" aria-pressed="${state.filter === value}">${label}</button>`).join("")}</div>
+    <div class="notebook-toolbar"><div class="segmented" role="group" aria-label="Filtra informazioni" id="notebook-filters" ${state.query.trim() ? "hidden" : ""}>${[["all", "Tutti"], ["todo", "Da fare"], ["done", "Fatti"]].map(([value, label]) => `<button type="button" data-action="filter" data-id="${value}" aria-pressed="${state.filter === value}">${label}</button>`).join("")}</div>
     ${inside ? "" : button("new-group", "+ Categoria") + button("catalog", "Catalogo")}</div>
     <label class="search"><span aria-hidden="true">⌕</span><input id="notebook-search" type="search" aria-label="Cerca nel viaggio" placeholder="Cerca nel viaggio" value="${e(state.query)}" autocomplete="off"></label>
     <div id="notebook-results" class="section-stack">${notebookResults(trip, data, state)}</div>
@@ -136,7 +135,7 @@ export function renderItinerary(trip, data) {
       const caption = [date && index !== null ? "Giorno " + (index + 1) : "", day.day?.place, day.outside ? "Fuori dalle date del viaggio" : ""].filter(Boolean).join(" · ");
       return `<section class="paper day" ${date === today ? 'id="today"' : ""} data-day-section="${e(day.day?.id || date)}">
         <header class="day-header"><div><h2>${e(title)}</h2>${caption ? `<p>${e(caption)}</p>` : ""}</div>
-          <div class="day-actions">${index !== null && index < 366 ? button("edit-day", day.day?.id && !date ? "Modifica" : "Luogo", attrs) : ""}${button("add-day-item", "+ Voce", attrs)}</div></header>
+          <div class="day-actions">${index !== null && index < 366 ? button("edit-day", day.day?.id && !date ? "Modifica" : "Luogo", attrs) : ""}${button("add-day-item", "+ Aggiungi", attrs)}</div></header>
         ${day.events.length ? `<ul class="entries">${day.events.map(event => row(event.item, trip, [event.time || "Senza orario", event.label].filter(Boolean).join(" · "), false)).join("")}</ul>` : '<p class="day-empty">Giornata libera</p>'}
       </section>`;
     }).join("")}</div>
@@ -147,7 +146,7 @@ export function renderItinerary(trip, data) {
   </section>`;
 }
 
-export function renderExpenses(trip, data, filter = "") {
+export function renderExpenses(trip, data, filter = "", due = false, base = "#/trip/" + encodeURIComponent(trip.id)) {
   const costs = expenseItems(data.items);
   const names = new Map(data.groups.map(group => [group.id, group.name]));
   const buckets = new Map();
@@ -157,7 +156,8 @@ export function renderExpenses(trip, data, filter = "") {
     buckets.get(key).push(item);
   }
   const active = buckets.has(filter) ? filter : "";
-  const visible = active ? buckets.get(active) : costs;
+  const selected = active ? buckets.get(active) : costs;
+  const visible = due ? selected.filter(hasBalance) : selected;
   return `<section aria-labelledby="page-title">
     <header class="page-heading"><div><p class="eyebrow">${e(trip.name)}</p><h1 id="page-title">Spese</h1></div></header>
     ${costs.length ? `<div class="expense-summaries">${totals(costs, trip).map(total => `<section class="expense-summary" aria-label="Riepilogo ${e(total.currency)}">
@@ -166,23 +166,16 @@ export function renderExpenses(trip, data, filter = "") {
       <div><span>Da pagare</span><strong>${formatMoney(total.due, total.currency)}</strong></div>
       ${costs.some(item => (item.currency || trip.currency) === total.currency && item.paid === null) ? `<p>Pagamento non indicato · <b>${formatMoney(total.unknown, total.currency)}</b></p>` : ""}
     </section>`).join("")}</div>
-    <div class="expense-categories"><h2>Per categoria</h2>
+    <div class="expense-mode" aria-label="Stato del pagamento">
+      <a class="quiet" href="${base}/expenses" aria-current="${due ? "false" : "true"}">Tutte le spese</a>
+      <a class="quiet" href="${base}/expenses/due" aria-current="${due ? "true" : "false"}">Da pagare</a>
+    </div><div class="expense-categories"><h2>Per categoria</h2>
       ${button("expense-filter", "Tutte", `data-id="" aria-pressed="${!active}"`)}
       ${[...buckets].map(([key, items]) => button("expense-filter", e((names.get(key) || "Generale") + " · " + sum(items, trip)), `data-id="${e(key)}" aria-pressed="${active === key}"`)).join("")}
-    </div><div class="paper"><ul class="entries">${visible.map(item => {
+    </div>${visible.length ? `<div class="paper"><ul class="entries">${visible.map(item => {
       const status = [names.get(item.groupId) || "Generale", paymentLabel(item, trip)].filter(Boolean).join(" · ");
       return row(item, trip, status, false);
-    }).join("")}</ul></div>` : `<div class="blank"><h2>Ancora nessuna spesa</h2><p>Aggiungi una voce con un costo per tenere il conto.</p>${button("new-item", "Aggiungi una spesa")}</div>`}
+    }).join("")}</ul></div>` : '<div class="blank"><h2>Nessuna spesa da pagare in questa selezione</h2></div>'}` :
+      `<div class="blank"><h2>Ancora nessuna spesa</h2><p>Aggiungi un’informazione con un costo per tenere il conto.</p>${button("new-item", "Aggiungi una spesa")}</div>`}
   </section>`;
-}
-
-export function tripList(trips) {
-  return periods.map(period => {
-    const list = trips.filter(trip => tripPeriod(trip) === period);
-    if (!list.length) return "";
-    return `<section class="trip-section"><h3>${period}</h3><ul>${list.map(trip => `<li>
-      <a href="#/trip/${encodeURIComponent(trip.id)}" data-action="select-trip"><strong>${e(trip.name)}</strong>
-      ${dateRange(trip.startDate, trip.endDate) ? `<span>${e(dateRange(trip.startDate, trip.endDate))}</span>` : ""}</a>
-      ${button("edit-trip", "Modifica", record(trip.id))}</li>`).join("")}</ul></section>`;
-  }).join("");
 }

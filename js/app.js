@@ -2,23 +2,36 @@ import { openModal, closeModal } from "./components/modal.js";
 import { showToast } from "./components/toast.js";
 import { itemEditor, readFields, updateEditor, readItem, tripEditor, nameEditor, legEditor } from "./components/notebookEditor.js";
 import { addMenu, categoryChoices, catalogMenu } from "./components/addMenu.js";
-import { renderNotebook, notebookResults, inlineInsertion, renderItinerary, renderExpenses, tripList } from "./views/notebookViews.js";
-import { renderOverview, journalEditor, journalRow, journalDetail, logisticsMarkup } from "./views/tripOverview.js";
-import { getData, saveTrip, removeTrip, saveGroup, removeGroup, moveGroup, saveItem, toggleItem, removeItem, saveDay, moveDay, backupPayload, decodeBackup, importBackup, saveCatalogCategory, archiveCategory, saveGroupNotes, saveJournal, removeJournal, STORAGE_KEY, BACKUP_KEY } from "./notebookStore.js";
-import { escape as e, tripData, tripPeriod, MAX_DAYS } from "./notebookModel.js";
-import { dateLabel, dayOffset, validDate } from "./calendar.js";
+import { renderNotebook, notebookResults, inlineInsertion, renderItinerary, renderExpenses } from "./views/notebookViews.js";
+import { coverPreview, renderTripCreation, renderTripCustomization, renderTripsHome, updateTripCreation } from "./views/tripsHome.js";
+import { compressTripPhoto, tripCover } from "./tripCover.js";
+import { icon } from "./components/icons.js";
+import { renderOverview, overviewTimeKey, journalEditor, journalRow, journalDetail, logisticsMarkup } from "./views/tripOverview.js";
+import { getData, saveTrip, saveTripCover, removeTrip, saveGroup, removeGroup, moveGroup, saveItem, toggleItem, removeItem, saveDay, moveDay, backupPayload, decodeBackup, importBackup, saveCatalogCategory, archiveCategory, saveGroupNotes, saveJournal, removeJournal, STORAGE_KEY, BACKUP_KEY } from "./notebookStore.js";
+import { escape as e, tripData, MAX_DAYS } from "./notebookModel.js";
+import { dateLabel, dayOffset, todayKey, validDate } from "./calendar.js";
 import { recentNotes } from "./tripDetails.js";
 
 const app = document.querySelector("#app");
-const selector = document.querySelector("#trip-selector");
+const homeBack = document.querySelector("#home-back");
+const settings = document.querySelector("#settings");
 const states = new Map();
-const pages = { overview: "Riepilogo", notebook: "Quaderno", itinerary: "Itinerario", expenses: "Spese" };
+const scrollPositions = new Map();
+const pages = { overview: "Riepilogo", notebook: "Note", itinerary: "Itinerario", expenses: "Spese" };
+let renderedRoute;
+let resetScroll = false;
 let trip;
 let page;
 let state;
 let pendingBackup;
 let addDefaults = {};
 let journalList = false;
+let pastExpanded = false;
+let homeDay;
+let renderedOverviewTime;
+let overviewTimer;
+const tripDraft = { name: "", startDate: "", endDate: "" };
+const coverDrafts = new WeakMap();
 const composing = new WeakSet();
 
 function preference(key, value) {
@@ -31,7 +44,7 @@ function preference(key, value) {
 function stateFor(tripId) {
   if (!states.has(tripId)) {
     const saved = preference("closed:" + tripId);
-    states.set(tripId, { filter: "all", query: "", kinds: new Map(), drafts: new Map(), closed: new Set(Array.isArray(saved) ? saved : []) });
+    states.set(tripId, { filter: "all", query: "", kinds: new Map(), drafts: new Map(), overviewExpanded: new Set(), closed: new Set(Array.isArray(saved) ? saved : []) });
   }
   return states.get(tripId);
 }
@@ -43,12 +56,7 @@ function decode(value) {
 function route() {
   const data = getData();
   const [, section, rawId, view, subview, groupId] = location.hash.split("/");
-  if (!location.hash || location.hash === "#/home") {
-    const current = data.trips.find(value => value.id === preference("recent")) ||
-      data.trips.find(value => tripPeriod(value) === "In corso") || data.trips.at(-1);
-    if (current) history.replaceState(history.state, "", tripUrl(current.id));
-    return { trip: current, page: "overview" };
-  }
+  if (section === "new-trip") return { page: "create-trip" };
   if (section !== "trip") return {};
   const legacyView = view === "timeline" ? "itinerary" : view === "budget" ? "expenses" : view ? "notebook" : "overview";
   const page = Object.hasOwn(pages, view) ? view : legacyView;
@@ -59,7 +67,7 @@ function route() {
     history.replaceState(history.state, "", tripUrl(trip.id, "notebook"));
     return { trip, page };
   }
-  return { trip, page, group };
+  return { trip, page, group, due: page === "expenses" && subview === "due" };
 }
 
 function tripUrl(id, view = "overview") {
@@ -67,31 +75,55 @@ function tripUrl(id, view = "overview") {
 }
 
 function render({ navigate = false } = {}) {
+  if (navigate && renderedRoute !== undefined) scrollPositions.set(renderedRoute, window.scrollY);
   const focus = document.activeElement;
-  const caret = focus?.closest('[data-form="inline"]') && focus.name === "title"
+  const caret = focus?.id === "quick-journal" || focus?.closest('[data-form="inline"]') && focus.name === "title"
     ? [focus.selectionStart, focus.selectionEnd] : null;
   const routeState = route();
   trip = routeState.trip;
   page = routeState.page;
-  selector.textContent = trip ? trip.name : "I tuoi viaggi";
-  if (!trip) {
-    app.innerHTML = '<div class="blank welcome"><img src="assets/brand/ithaca-logo.png" alt="" width="56" height="56"><h1>Il tuo quaderno di viaggio</h1><p>Appunti, giornate e spese. Tutto in un posto.</p><button class="primary" data-action="new-trip">Crea viaggio</button></div>';
+  document.body.classList.toggle("trip-overview-page", Boolean(trip) && page === "overview");
+  clearTimeout(overviewTimer);
+  const creating = page === "create-trip";
+  homeBack.hidden = !trip && !creating;
+  homeBack.innerHTML = icon("back", 17) + '<span>I miei viaggi</span>';
+  document.body.classList.toggle("inside-trip", Boolean(trip));
+  document.body.classList.toggle("home-phase", !trip);
+  document.body.classList.toggle("creating-trip", creating);
+  settings.hidden = creating;
+  settings.dataset.action = trip ? "edit-trip" : "settings";
+  settings.dataset.id = trip?.id || "";
+  settings.setAttribute("aria-label", trip ? "Impostazioni viaggio" : "Impostazioni");
+  settings.innerHTML = icon("settings") + (trip ? "<span>Impostazioni viaggio</span>" : "");
+  if (creating) {
+    app.innerHTML = renderTripCreation(tripDraft);
+    updateTripCreation(app.querySelector("form"), tripDraft);
+  } else if (!trip) {
+    homeDay = todayKey();
+    app.innerHTML = renderTripsHome(getData(), homeDay, pastExpanded);
   } else {
-    preference("recent", trip.id);
     state = stateFor(trip.id);
     state.base = tripUrl(trip.id);
     state.group = routeState.group;
     const data = tripData(getData(), trip.id);
+    const now = new Date();
+    if (page === "overview") {
+      renderedOverviewTime = overviewTimeKey(trip, data, now);
+      scheduleOverviewClock();
+    }
     const markup = page === "itinerary" ? renderItinerary(trip, data) :
-      page === "expenses" ? renderExpenses(trip, data, state.expenses) :
-      page === "notebook" ? renderNotebook(trip, data, state) : renderOverview(trip, data, state.base, state.journalDraft);
+      page === "expenses" ? renderExpenses(trip, data, state.expenses, routeState.due, state.base) :
+      page === "notebook" ? renderNotebook(trip, data, state) : renderOverview(trip, data, state.base, state.journalDraft, state.overviewExpanded, now);
     app.innerHTML = markup + '<nav class="tabs" aria-label="Viste del viaggio">' +
-      Object.entries(pages).map(([key, title]) => '<a href="' + e(tripUrl(trip.id, key)) + '"' + (page === key ? ' aria-current="page"' : '') + '><span aria-hidden="true">' +
-        ({ overview: "⌂", notebook: "▤", itinerary: "▦", expenses: "€" })[key] + '</span>' + title + '</a>').join("") +
-      '<button class="fab" type="button" aria-label="Aggiungi voce" data-action="new-item">+</button></nav>';
+      Object.entries(pages).map(([key, title]) => (key === "itinerary" ?
+        '<button class="fab" type="button" aria-label="Aggiungi informazione" aria-haspopup="dialog" data-action="new-item">' + icon("plus", 24) + '</button>' : "") +
+        '<a href="' + e(tripUrl(trip.id, key)) + '"' + (page === key ? ' aria-current="page"' : '') + '>' +
+        icon(key === "notebook" ? "notes" : key) + '<span>' + title + '</span></a>').join("") + '</nav>';
   }
+  renderedRoute = location.hash || "#/home";
   if (navigate) {
-    window.scrollTo(0, 0);
+    window.scrollTo(0, resetScroll ? 0 : scrollPositions.get(renderedRoute) || 0);
+    resetScroll = false;
     app.focus({ preventScroll: true });
   } else if (focus?.id) {
     const replacement = document.getElementById(focus.id);
@@ -115,14 +147,14 @@ function itemById(id) {
 }
 
 function detail(item) {
-  if (!item) throw new Error("Voce non disponibile.");
+  if (!item) throw new Error("Informazione non disponibile.");
   const data = tripData(getData(), trip.id);
   openModal({ title: item.title, content: readItem(item, trip, data, logisticsMarkup(item, trip, data, true)) });
 }
 
 function editItem(item, defaults) {
   openModal({
-    title: item ? "Modifica voce" : defaults?.profile === "stay" ? "Nuovo soggiorno" : defaults?.profile === "transport" ? "Nuovo trasporto" : "Aggiungi al viaggio",
+    title: item ? "Modifica informazione" : defaults?.profile === "stay" ? "Nuovo soggiorno" : defaults?.profile === "transport" ? "Nuovo trasporto" : "Aggiungi al viaggio",
     content: itemEditor(trip, tripData(getData(), trip.id), item, defaults),
     confirmOnDirty: true, focus: '[name="title"]'
   });
@@ -133,7 +165,7 @@ function editItem(item, defaults) {
 function openAddMenu() {
   addDefaults = { showCost: page === "expenses", itinerary: page === "itinerary" };
   if (page === "notebook" && state.group) addDefaults.groupId = state.group;
-  if (page === "expenses" && state.expenses && state.expenses !== "general") addDefaults.groupId = state.expenses;
+  if (page === "expenses" && getData().groups.some(group => group.tripId === trip.id && group.id === state.expenses)) addDefaults.groupId = state.expenses;
   if (page === "itinerary") {
     const current = [...app.querySelectorAll(".day")].find(day => {
       const rect = day.getBoundingClientRect();
@@ -162,14 +194,70 @@ function catalogDialog() {
   openModal({ title: "Catalogo categorie", content: catalogMenu(tripData(getData(), trip.id).categories) });
 }
 
-function tripsDialog() {
-  const trips = getData().trips;
-  openModal({ title: "I tuoi viaggi", content: tripList(trips) +
-    '<div class="dialog-buttons"><button class="primary" data-action="new-trip">Nuovo viaggio</button><button class="quiet" data-action="backup">Backup</button></div>' });
+function settingsDialog() {
+  openModal({ title: "Impostazioni", content:
+    '<div class="dialog-buttons"><button class="primary" data-action="backup">Backup JSON</button></div><p class="muted">Ithaca 3.2.0</p>' });
 }
 
 function editTrip(value) {
   openModal({ title: value ? "Modifica viaggio" : "Nuovo viaggio", content: tripEditor(value), confirmOnDirty: true, focus: '[name="name"]' });
+}
+
+function customizeTrip(id, trigger) {
+  const value = getData().trips.find(record => record.id === id);
+  if (!value) return;
+  trigger.closest("details").open = false;
+  trigger.closest("details").querySelector("summary").focus();
+  openModal({ title: "Personalizza viaggio", content: renderTripCustomization(value), confirmOnDirty: true });
+  const form = document.querySelector('[data-form="trip-cover"]');
+  coverDrafts.set(form, { trip: value, photo: tripCover(value).photo });
+}
+
+function updateCoverPreview(form) {
+  const draft = coverDrafts.get(form);
+  form.querySelector("[data-cover-preview]").innerHTML = coverPreview({
+    ...draft.trip, cover: { color: form.elements.color.value, photo: draft.photo }
+  });
+  form.querySelector('[data-action="remove-trip-photo"]').hidden = !draft.photo;
+}
+
+function setDraftPhoto(form, photo, status) {
+  coverDrafts.get(form).photo = photo;
+  form.elements.photoRevision.value = photo === tripCover(coverDrafts.get(form).trip).photo ? "0" : "1";
+  form.querySelector("#cover-photo-status").textContent = status;
+  updateCoverPreview(form);
+}
+
+async function prepareTripPhoto(form, file) {
+  const draft = coverDrafts.get(form);
+  const attempt = Symbol();
+  draft.attempt = attempt;
+  const submit = form.querySelector('[type="submit"]');
+  const error = form.querySelector("[data-error]");
+  const status = form.querySelector("#cover-photo-status");
+  const before = draft.status ?? status.textContent;
+  draft.status = before;
+  error.hidden = true;
+  status.textContent = "Preparazione della foto…";
+  submit.disabled = true;
+  form.querySelector('[data-action="remove-trip-photo"]').disabled = true;
+  try {
+    const result = await compressTripPhoto(file);
+    if (!form.isConnected || draft.attempt !== attempt) return;
+    const size = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 }).format(result.bytes / 1024);
+    setDraftPhoto(form, result.photo, result.width + " × " + result.height + " px · " + size + " KiB");
+  } catch (errorValue) {
+    if (!form.isConnected || draft.attempt !== attempt) return;
+    status.textContent = before;
+    error.textContent = errorValue.message || "Non è stato possibile preparare la foto.";
+    error.hidden = false;
+  } finally {
+    if (form.isConnected && draft.attempt === attempt) {
+      draft.status = null;
+      submit.disabled = false;
+      form.querySelector('[data-action="remove-trip-photo"]').disabled = false;
+    }
+  }
 }
 
 function confirm(title, message, action, id, label = "Elimina") {
@@ -216,19 +304,20 @@ document.addEventListener("click", event => {
   const { action, id, offset, date, index, day } = target.dataset;
   try {
     switch (action) {
-      case "trips": tripsDialog(); break;
-      case "select-trip": {
-        event.preventDefault();
-        closeModal({ force: true, navigateTo: target.hash });
+      case "settings": settingsDialog(); break;
+      case "new-trip": location.hash = "#/new-trip"; break;
+      case "customize-trip": customizeTrip(id, target); break;
+      case "remove-trip-photo":
+        setDraftPhoto(target.form, "", "Foto rimossa dall’anteprima.");
+        target.form.querySelector("[data-error]").hidden = true;
+        target.form.elements.photo.focus();
         break;
-      }
-      case "new-trip": editTrip(); break;
       case "edit-trip": editTrip(getData().trips.find(trip => trip.id === id)); break;
       case "delete-trip": confirm("Eliminare il viaggio?", "Verranno eliminate tutte le sue voci e giornate. Puoi prima esportare un backup.", "confirm-trip", id); break;
       case "confirm-trip": {
         removeTrip(id);
         if (trip?.id === id) closeModal({ force: true, navigateTo: "#/home" });
-        else tripsDialog();
+        else saved("Viaggio eliminato.");
         showToast("Viaggio eliminato.");
         break;
       }
@@ -236,6 +325,24 @@ document.addEventListener("click", event => {
       case "todo-shortcut":
         state.filter = "todo";
         state.query = "";
+        resetScroll = true;
+        break;
+      case "expense-shortcut":
+        state.expenses = "";
+        resetScroll = true;
+        break;
+      case "toggle-overview-list": {
+        const expanded = target.getAttribute("aria-expanded") !== "true";
+        if (expanded) state.overviewExpanded.add(id);
+        else state.overviewExpanded.delete(id);
+        const list = document.getElementById(target.getAttribute("aria-controls"));
+        list.querySelectorAll("[data-overview-extra]").forEach(row => { row.hidden = !expanded; });
+        target.setAttribute("aria-expanded", expanded);
+        target.firstElementChild.textContent = expanded ? target.dataset.less : target.dataset.more;
+        break;
+      }
+      case "new-logistics":
+        editItem(undefined, { profile: id });
         break;
       case "open-category": {
         state.filter = "all";
@@ -299,7 +406,7 @@ document.addEventListener("click", event => {
         const updated = saveItem(trip.id, { pinned: !item.pinned }, id);
         refresh();
         detail(updated);
-        showToast(updated.pinned ? "Voce in evidenza." : "Voce rimossa dalle evidenze.");
+        showToast(updated.pinned ? "Informazione segnata come importante." : "Informazione rimossa dalle importanti.");
         break;
       }
       case "new-idea": editItem(undefined, { itinerary: true }); break;
@@ -307,7 +414,7 @@ document.addEventListener("click", event => {
       case "read-item": detail(itemById(id)); break;
       case "edit-item": {
         const item = itemById(id);
-        if (!item) throw new Error("Voce non disponibile.");
+        if (!item) throw new Error("Informazione non disponibile.");
         editItem(item); break;
       }
       case "mark-paid": {
@@ -315,8 +422,8 @@ document.addEventListener("click", event => {
         saveItem(trip.id, { paid: item.cost }, id);
         saved("Pagamento registrato."); break;
       }
-      case "delete-item": confirm("Eliminare la voce?", itemById(id)?.title || "", "confirm-item", id); break;
-      case "confirm-item": removeItem(trip.id, id); saved("Voce eliminata."); break;
+      case "delete-item": confirm("Eliminare l’informazione?", itemById(id)?.title || "", "confirm-item", id); break;
+      case "confirm-item": removeItem(trip.id, id); saved("Informazione eliminata."); break;
       case "filter":
         state.filter = id;
         refresh(); break;
@@ -390,9 +497,12 @@ document.addEventListener("click", event => {
         notes.focus();
         break;
       }
+      case "import-from-home":
       case "backup": openModal({ title: "Backup JSON", content: '<div class="dialog-buttons"><button class="primary" data-action="export">Esporta</button><button class="quiet" data-action="pick-backup">Importa</button></div><p class="muted">Il backup contiene tutti i viaggi salvati su questo dispositivo.</p><input id="import-file" type="file" accept=".json,application/json" hidden>' +
         (localStorage.getItem(BACKUP_KEY) || localStorage.getItem("ithaca:data:before-import:v3") ? '<button class="quiet" data-action="export-previous">Esporta archivio prima dell’ultimo ripristino</button>' : "") +
-        (localStorage.getItem("ithaca:data:v3") ? '<button class="quiet" data-action="export-v3">Esporta archivio precedente a 3.1</button>' : "") }); break;
+        (localStorage.getItem("ithaca:data:v3") ? '<button class="quiet" data-action="export-v3">Esporta archivio precedente a 3.1</button>' : "") });
+        if (action === "import-from-home") document.querySelector("#import-file").click();
+        break;
       case "export": download(JSON.stringify(backupPayload(), null, 2), "ithaca-backup-" + new Date().toISOString().slice(0, 10) + ".json"); showToast("Backup esportato."); break;
       case "pick-backup": document.querySelector("#import-file").click(); break;
       case "export-previous": {
@@ -408,6 +518,9 @@ document.addEventListener("click", event => {
         importBackup(pendingBackup);
         pendingBackup = null;
         states.clear();
+        pastExpanded = false;
+        scrollPositions.clear();
+        resetScroll = true;
         closeModal({ force: true, navigateTo: "#/home" });
         refresh();
         showToast("Backup ripristinato.");
@@ -424,6 +537,8 @@ document.addEventListener("click", event => {
 function handleInput(event) {
   const target = event.target;
   const form = target.form;
+  if (form?.dataset.form === "create-trip") updateTripCreation(form, tripDraft);
+  if (form?.dataset.form === "trip-cover" && target.name === "color") updateCoverPreview(form);
   if (target.id === "choose-category") {
     document.querySelector("#category-choices").innerHTML = categoryChoices(tripData(getData(), trip.id), target.value, addDefaults.groupId);
   }
@@ -456,6 +571,11 @@ document.addEventListener("keydown", event => {
 document.addEventListener("change", async event => {
   const target = event.target;
   try {
+    if (target.name === "photo" && target.form?.dataset.form === "trip-cover" && target.files[0]) {
+      const file = target.files[0];
+      target.value = "";
+      await prepareTripPhoto(target.form, file);
+    }
     if (target.dataset.action === "toggle-item") {
       toggleItem(trip.id, target.dataset.id);
       refresh();
@@ -501,6 +621,23 @@ document.addEventListener("submit", event => {
   const fields = new FormData(form);
   const get = name => String(fields.get(name) || "").trim();
   try {
+    if (type === "create-trip") {
+      if (composing.has(form.elements.name)) return;
+      if (!updateTripCreation(form, tripDraft)) return;
+      form.dataset.saving = "true";
+      form.querySelector('[type="submit"]').disabled = true;
+      const value = saveTrip({ name: get("name"), startDate: get("startDate"), endDate: get("endDate"), currency: "EUR" });
+      Object.assign(tripDraft, { name: "", startDate: "", endDate: "" });
+      history.replaceState(history.state, "", tripUrl(value.id));
+      resetScroll = true;
+      safeRender({ navigate: true });
+      showToast("Viaggio creato.");
+    }
+    if (type === "trip-cover") {
+      if (form.querySelector('[type="submit"]').disabled) return;
+      saveTripCover(form.dataset.id, { color: get("color"), photo: coverDrafts.get(form).photo });
+      saved("Card aggiornata.");
+    }
     if (type === "quick-category") {
       if (get("name") && !composing.has(form.elements.name)) editItem(undefined, { ...addDefaults, groupId: null, categoryName: get("name") });
     }
@@ -551,7 +688,7 @@ document.addEventListener("submit", event => {
       const values = readFields(form);
       const item = saveItem(trip.id, values, form.dataset.id);
       if (page === "notebook" && !state.query && state.filter === "all") state.closed.delete(item.groupId || "");
-      saved(form.dataset.id ? "Voce aggiornata." : "Voce aggiunta.");
+      saved(form.dataset.id ? "Informazione aggiornata." : "Informazione aggiunta.");
       if (!form.dataset.id && page === "notebook" && !state.query && state.filter === "all") {
         reveal('[data-entry="' + CSS.escape(item.id) + '"]');
       }
@@ -578,13 +715,59 @@ document.addEventListener("submit", event => {
       reveal('[data-day-section="' + CSS.escape(day.id) + '"]');
     }
   } catch (error) {
+    if (type === "create-trip") {
+      delete form.dataset.saving;
+      updateTripCreation(form, tripDraft);
+    }
     const notice = form.querySelector("[data-error]");
     if (notice) { notice.hidden = false; notice.textContent = error.message; }
     else showToast(error.message, 5000);
   }
 });
 
+history.scrollRestoration = "manual";
 window.addEventListener("hashchange", () => safeRender({ navigate: true }));
+app.addEventListener("toggle", event => {
+  if (event.target.matches(".past-trips")) pastExpanded = event.target.open;
+}, true);
+
+function refreshHomeDate() {
+  if (!trip && page !== "create-trip" && homeDay !== todayKey() && !document.querySelector("#modal-root .modal")) refresh();
+}
+
+function scheduleHomeDate() {
+  const midnight = new Date();
+  midnight.setHours(24, 0, 0, 100);
+  setTimeout(() => {
+    refreshHomeDate();
+    scheduleHomeDate();
+  }, midnight - Date.now());
+}
+
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshHomeDate(); });
+window.addEventListener("focus", refreshHomeDate);
+window.addEventListener("pageshow", refreshHomeDate);
+scheduleHomeDate();
+
+function refreshOverviewClock() {
+  if (!trip || page !== "overview" || document.hidden || document.querySelector("#modal-root .modal")) return;
+  try {
+    const data = tripData(getData(), trip.id);
+    if (renderedOverviewTime !== overviewTimeKey(trip, data)) refresh();
+  } catch { refresh(); }
+}
+
+function scheduleOverviewClock() {
+  clearTimeout(overviewTimer);
+  overviewTimer = setTimeout(() => {
+    refreshOverviewClock();
+    if (trip && page === "overview") scheduleOverviewClock();
+  }, 60_100 - Date.now() % 60_000);
+}
+
+document.addEventListener("visibilitychange", refreshOverviewClock);
+window.addEventListener("focus", refreshOverviewClock);
+window.addEventListener("pageshow", refreshOverviewClock);
 window.addEventListener("storage", event => {
   if (event.key === STORAGE_KEY && !document.querySelector("#modal-root .modal")) refresh();
 });

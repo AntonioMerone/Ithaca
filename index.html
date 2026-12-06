@@ -3,21 +3,24 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#f5f4ed">
-    <meta name="description" content="Ithaca, il tuo quaderno di viaggio.">
+    <meta name="theme-color" content="#f8f7f2">
+    <meta name="description" content="Ithaca, il tuo diario di viaggio.">
     <title>Ithaca</title>
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="assets/icons/favicon-32x32.png" type="image/png">
     <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
     <link rel="stylesheet" href="css/reset.css">
     <link rel="stylesheet" href="css/notebook.css">
+    <link rel="stylesheet" href="css/trips-home.css">
+    <link rel="stylesheet" href="css/trip-overview.css">
   </head>
   <body>
     <div class="app-shell">
       <header class="app-header">
         <div class="header-inner">
-          <a class="app-brand" href="#/home" aria-label="Ithaca"><img src="assets/brand/ithaca-logo.png" width="32" height="32" alt=""><span>Ithaca</span></a>
-          <button type="button" class="trip-selector" data-action="trips" aria-haspopup="dialog"><span id="trip-selector">I tuoi viaggi</span><span aria-hidden="true">⌄</span></button>
+          <a class="app-brand" href="#/home" aria-label="Ithaca"><img src="assets/brand/ithaca-logo.png" width="32" height="32" alt=""><span class="brand-trip">Ithaca</span><span class="brand-home">ithaca.</span></a>
+          <a class="home-back quiet" id="home-back" href="#/home" hidden>I miei viaggi</a>
+          <button type="button" class="quiet header-settings" id="settings" data-action="settings" aria-haspopup="dialog">Impostazioni</button>
         </div>
       </header>
 

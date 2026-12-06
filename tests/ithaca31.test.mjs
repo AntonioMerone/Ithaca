@@ -81,7 +81,9 @@ test("G–L: round-trip transport, stay, category costs and highlights derive fr
     ["2027-10-12", "2027-10-13", "2027-10-24", "2027-10-24"]);
   const html = renderOverview(trip, data, "#/trip/example", "");
   for (const value of ["Osaka", "Tokyo", "Andata", "Ritorno", "5 notti", boardLabel(stay), "Parcheggio &lt;s&gt;"]) assert.ok(html.includes(value));
-  assert.equal(html.split("Roma ↔ Giappone").length, 2);
+  assert.equal((html.match(/<strong>1370\s*€<\/strong>/g) || []).length, 1);
+  assert.equal(html.split(`data-id="${transport.id}"`).length - 1, 2);
+  assert.doesNotMatch(html, />890\s*€</);
   const expenses = renderExpenses(trip, data, stay.groupId);
   assert.match(expenses, /Hotel Shinjuku/);
   assert.doesNotMatch(expenses, /Roma ↔ Giappone/);
@@ -125,7 +127,7 @@ test("M–Q: legacy category associations preserve IDs and names, search and bac
   localStorage.failKey = store.STORAGE_KEY;
   assert.throws(() => store.saveJournal(trip.id, "Non salvato"), /Salvataggio/);
   assert.equal(localStorage.getItem(store.STORAGE_KEY), before);
-  assert.equal(overviewStatus(trip, "2027-10-13").label, "Giorno 2");
+  assert.equal(overviewStatus(trip, "2027-10-13").label, "Giorno 2 di 13");
 });
 
 test("same-day transport with no times still projects departure and arrival", () => {

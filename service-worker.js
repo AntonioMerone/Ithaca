@@ -1,4 +1,4 @@
-const CACHE_NAME = "ithaca-shell-v31-3";
+const CACHE_NAME = "ithaca-shell-fase02-1";
 
 const APP_SHELL = [
   "./",
@@ -14,18 +14,23 @@ const APP_SHELL = [
   "./assets/brand/ithaca-logo.png",
   "./css/reset.css",
   "./css/notebook.css",
+  "./css/trips-home.css",
+  "./css/trip-overview.css",
   "./js/app.js",
   "./js/calendar.js",
   "./js/components/modal.js",
   "./js/components/modalHistory.js",
   "./js/components/notebookEditor.js",
   "./js/components/addMenu.js",
+  "./js/components/icons.js",
   "./js/components/toast.js",
   "./js/migration.js",
   "./js/tripDetails.js",
+  "./js/tripCover.js",
   "./js/notebookModel.js",
   "./js/notebookStore.js",
   "./js/views/notebookViews.js",
+  "./js/views/tripsHome.js",
   "./js/views/tripOverview.js"
 ];
 

@@ -99,6 +99,10 @@ export function expenseItems(items) {
   return items.filter(item => item.cost !== null);
 }
 
+export function hasBalance(item) {
+  return item.cost !== null && item.paid !== null && item.paid < item.cost;
+}
+
 export function totals(items, trip) {
   const currencies = new Map();
   for (const item of expenseItems(items)) {

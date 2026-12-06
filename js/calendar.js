@@ -1,6 +1,8 @@
 const DAY = 86_400_000;
 const labels = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const short = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const month = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "long", timeZone: "UTC" });
+const long = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 export function validDate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return false;
@@ -30,8 +32,17 @@ export function dateRange(start, end) {
   return [...new Set([dateLabel(start), dateLabel(end)].filter(Boolean))].join(" – ");
 }
 
-export function todayKey() {
-  const now = new Date();
+export function naturalDateRange(start, end) {
+  const first = validDate(start) ? start : "";
+  const last = validDate(end) ? end : "";
+  if (!first && !last) return "";
+  if (!first || !last || first === last) return long.format(new Date(first || last));
+  const left = first.slice(0, 7) === last.slice(0, 7) ? String(Number(first.slice(8))) :
+    (first.slice(0, 4) === last.slice(0, 4) ? month : long).format(new Date(first));
+  return left + " – " + long.format(new Date(last));
+}
+
+export function todayKey(now = new Date()) {
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((value, index) => String(value).padStart(index ? 2 : 4, "0")).join("-");
 }
 

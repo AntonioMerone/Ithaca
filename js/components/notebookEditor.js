@@ -55,12 +55,12 @@ export function itemEditor(trip, data, item = {}, defaults = {}) {
   const hasCost = values.cost != null || defaults.showCost || transport || stay;
   const mode = values.paid == null ? "unknown" : values.paid === values.cost ? "paid" : !values.paid ? "due" : "partial";
   const days = dayOptions(trip, data.days);
-  const chips = [["task", "Checkbox", values.hasCheckbox], ["date", "Data", hasTime], ["cost", "Costo", hasCost], ["notes", "Nota", values.notes], ["group", "Categoria", false], ["profile", stay ? "Soggiorno" : "Profilo", transport]];
+  const chips = [["task", "Checkbox", values.hasCheckbox], ["date", "Data", hasTime], ["cost", "Costo", hasCost], ["notes", "Nota", values.notes], ["group", "Categoria", false], ["profile", stay ? "Opzioni soggiorno" : "Tipo di informazione", transport]];
   return `<form data-form="item" data-id="${e(item.id)}" data-original-cost="${values.cost ?? ""}" data-original-paid="${values.paid ?? ""}" data-original-mode="${mode}">
     ${field(stay ? "Nome della struttura" : "Titolo", "title", values.title, "text", 'required placeholder="Scrivi qualcosa…" autocomplete="off"')}
     ${groupId || values.categoryId || values.categoryName ? `<p class="muted editor-category">${e(data.groups.find(group => group.id === groupId)?.name || data.categories?.find(category => category.id === values.categoryId)?.name || values.categoryName || "")}</p>` : ""}
     <div class="editor-chips" aria-label="Dettagli della voce">${chips.map(([key, label, active]) => `<button type="button" class="chip" data-action="panel" data-id="${key}" aria-expanded="${Boolean(active)}">${label}</button>`).join("")}</div>
-    ${panel("task", values.hasCheckbox, `<label class="check-field"><input type="checkbox" name="hasCheckbox" ${values.hasCheckbox ? "checked" : ""}> Voce da completare</label>
+    ${panel("task", values.hasCheckbox, `<label class="check-field"><input type="checkbox" name="hasCheckbox" ${values.hasCheckbox ? "checked" : ""}> Da completare</label>
       <label class="check-field"><input type="checkbox" name="checked" ${values.checked ? "checked" : ""}> Completata</label>`)}
     ${panel("date", hasTime, `<div class="field-pair">${field(stay ? "Dal" : transport ? "Data partenza" : "Data", "date", date, "date")}${stay ? field("Al", "endDate", values.endDate, "date") : field(transport ? "Ora partenza" : "Ora", "time", values.time, "time")}</div>
       ${days.length ? `<label class="field"><span>Giornata</span><select name="day">${option("", "Scegli una giornata", "")}${days.map(day => option(day.value, day.label, dayId ? "day:" + dayId : "")).join("")}</select></label>` : ""}
@@ -76,10 +76,11 @@ export function itemEditor(trip, data, item = {}, defaults = {}) {
       ${data.groups.map(group => option("group:" + group.id, group.name, "group:" + groupId)).join("")}
       ${(data.categories || []).filter(category => !data.groups.some(group => group.categoryId === category.id)).map(category => option("catalog:" + category.id, category.name, "catalog:" + values.categoryId)).join("")}</select></label>
       ${field("Oppure nuova categoria", "categoryName", values.categoryName)}`)}
-    ${panel("profile", transport, `<label class="field"><span>Profilo</span><select name="profile">${[["normal", "Voce normale"], ["transport", "Trasporto"], ["stay", "Soggiorno"]].map(([key, label]) => option(key, label, profile)).join("")}</select></label>
+    ${panel("profile", transport, `<label class="field"><span>Tipo di informazione</span><select name="profile">${[["normal", "Informazione generica"], ["transport", "Volo o trasporto"], ["stay", "Soggiorno"]].map(([key, label]) => option(key, label, profile)).join("")}</select></label>
       <div data-transport ${transport ? "" : "hidden"}>${endpoints(values.transport)}
         <div data-legs>${(values.transport?.legs || []).map(legEditor).join("")}</div><button class="quiet" type="button" data-action="add-leg">+ Tratta / ritorno</button></div>
       <div data-stay ${stay ? "" : "hidden"}>${stay ? `<div class="field-pair">${field("Check-in", "time", values.time, "time")}${field("Check-out", "endTime", values.endTime, "time")}</div>` : ""}
+        ${field("Località", "stayLocation", values.stay?.location)}
         <label class="field"><span>Trattamento</span><select name="board">${option("", "Non indicato", values.stay?.board)}${Object.entries(BOARDS).map(([key, label]) => option(key, label, values.stay?.board)).join("")}</select></label>
         <div data-board-other ${values.stay?.board === "other" ? "" : "hidden"}>${field("Descrizione del trattamento", "boardDescription", values.stay?.description)}</div></div>`)}
     ${errors}${actions(item.id ? "Salva" : "Aggiungi")}
@@ -119,7 +120,7 @@ export function readFields(form) {
     categoryId: !get("categoryName") && category.startsWith("catalog:") ? category.slice(8) : null,
     categoryName: get("categoryName"), profile,
     ...(profile === "transport" ? { transport: { from: get("from"), to: get("to"), direction: get("direction"), legs } } : {}),
-    ...(profile === "stay" ? { stay: { board: get("board"), description: get("boardDescription") } } : {}),
+    ...(profile === "stay" ? { stay: { board: get("board"), description: get("boardDescription"), location: get("stayLocation") } } : {}),
     hasCheckbox, checked: hasCheckbox && values.has("checked"),
     date: day.startsWith("date:") ? day.slice(5) : get("date"), dayId: day.startsWith("day:") ? day.slice(4) : null,
     time: get("time"), endDate: get("endDate"), endTime: get("endTime"), itinerary: values.has("itinerary"),
@@ -188,7 +189,7 @@ export function readItem(item, trip, data, logistics = "") {
     ${item.notes ? `<div class="note-copy">${noteMarkup(item.notes, item.id)}</div>` : ""}
     ${item.legacy ? `<details class="historical"><summary>Dati originali</summary><pre>${e(JSON.stringify(item.legacy.values, null, 2))}</pre></details>` : ""}
     <div class="form-actions read-actions">
-      ${item.profile === "transport" || item.profile === "stay" ? "" : `<button class="quiet" type="button" data-action="pin-item" ${attributes}>${item.pinned ? "Rimuovi da evidenza" : "Metti in evidenza"}</button>`}
+      ${item.profile === "transport" || item.profile === "stay" ? "" : `<button class="quiet" type="button" data-action="pin-item" ${attributes}>${item.pinned ? "Rimuovi dalle informazioni importanti" : "Segna come importante"}</button>`}
       <button class="quiet danger" type="button" data-action="delete-item" ${attributes}>Elimina</button>
       ${item.paid !== item.cost && item.cost > 0 ? `<button class="quiet" type="button" data-action="mark-paid" ${attributes}>Segna pagato</button>` : ""}
       <button class="primary" type="button" data-action="edit-item" ${attributes}>Modifica</button>

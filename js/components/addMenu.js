@@ -30,8 +30,8 @@ export function categoryChoices(data, query = "", currentGroup) {
 
 export function addMenu(data, currentGroup) {
   return `<div class="add-options">
-    ${choice("add-choice", "Voce rapida", "normal")}
-    ${choice("add-choice", "Volo / Trasporto", "transport")}
+    ${choice("add-choice", "Informazione", "normal")}
+    ${choice("add-choice", "Volo o trasporto", "transport")}
     ${choice("add-choice", "Soggiorno", "stay")}
     ${choice("new-journal", "Appunto")}
   </div>

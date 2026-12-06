@@ -1,3 +1,12 @@
+# Ithaca 3.2.0
+
+- Homepage I miei viaggi con schede per stato e apertura diretta del Riepilogo.
+- Riepilogo con date in italiano, conto alla rovescia, tratte cronologiche e sezione Dove dormi.
+- Note con le funzioni del Quaderno, più nuova navigazione inferiore con aggiunta al centro.
+- Scorciatoia alle spese da pagare e nuova grafica anche offline.
+
+Il [report della 3.2](ITHACA_3_2_REPORT.md) documenta implementazione e collaudo.
+
 # Ithaca 3.1.0
 
 - Riepilogo del viaggio con trasporti, soggiorni, voci in evidenza e appunti recenti.
